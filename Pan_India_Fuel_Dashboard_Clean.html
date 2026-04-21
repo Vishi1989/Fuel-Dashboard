@@ -1,0 +1,910 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Pan India Fuel Dashboard</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/chartjs-plugin-datalabels/2.2.0/chartjs-plugin-datalabels.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;600&display=swap');
+
+:root {
+  --bg:#0a0e1a; --surface:#111827; --surface2:#1a2235; --border:#1f2d45;
+  --accent:#f97316; --accent2:#3b82f6; --accent3:#10b981; --danger:#ef4444;
+  --text:#e2e8f0; --muted:#64748b; --card:#141f33;
+}
+*{box-sizing:border-box;margin:0;padding:0;}
+body{font-family:'Space Grotesk',sans-serif;background:var(--bg);color:var(--text);min-height:100vh;overflow-x:hidden;}
+
+/* ── HEADER ── */
+header{background:linear-gradient(135deg,#0f172a,#1a2235);border-bottom:1px solid var(--border);padding:14px 28px;display:flex;align-items:center;justify-content:space-between;position:sticky;top:0;z-index:100;gap:12px;}
+.logo{display:flex;align-items:center;gap:12px;}
+.logo-icon{width:38px;height:38px;background:linear-gradient(135deg,var(--accent),#fb923c);border-radius:10px;display:flex;align-items:center;justify-content:center;font-size:18px;}
+.logo-text h1{font-size:17px;font-weight:700;}
+.logo-text p{font-size:11px;color:var(--muted);}
+.header-right{display:flex;align-items:center;gap:10px;flex-wrap:wrap;}
+
+.hbtn{display:flex;align-items:center;gap:7px;padding:7px 14px;border-radius:8px;font-family:inherit;font-size:12px;font-weight:600;cursor:pointer;transition:all .2s;white-space:nowrap;border:1px solid;}
+.hbtn-upload{background:rgba(59,130,246,.12);border-color:rgba(59,130,246,.35);color:var(--accent2);}
+.hbtn-upload:hover{background:rgba(59,130,246,.22);border-color:var(--accent2);}
+.hbtn-clear{background:rgba(239,68,68,.08);border-color:rgba(239,68,68,.3);color:var(--danger);display:none;}
+.hbtn-clear.show{display:flex;}
+.hbtn-clear:hover{background:rgba(239,68,68,.18);border-color:var(--danger);}
+.header-badge{background:rgba(249,115,22,.15);border:1px solid rgba(249,115,22,.3);color:var(--accent);padding:5px 12px;border-radius:20px;font-size:11px;font-weight:600;font-family:'JetBrains Mono',monospace;}
+.data-badge{background:rgba(16,185,129,.12);border:1px solid rgba(16,185,129,.3);color:var(--accent3);padding:5px 12px;border-radius:20px;font-size:11px;font-weight:600;font-family:'JetBrains Mono',monospace;}
+
+/* ── EMPTY STATE ── */
+#emptyState{display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:calc(100vh - 67px);gap:28px;padding:40px;}
+.empty-icon{font-size:64px;opacity:.6;}
+.empty-title{font-size:24px;font-weight:700;color:var(--text);}
+.empty-sub{font-size:14px;color:var(--muted);text-align:center;max-width:420px;line-height:1.7;}
+.empty-upload-btn{display:flex;align-items:center;gap:10px;background:linear-gradient(135deg,var(--accent),#fb923c);color:#fff;padding:14px 28px;border-radius:12px;font-family:inherit;font-size:15px;font-weight:700;cursor:pointer;border:none;transition:all .2s;box-shadow:0 8px 24px rgba(249,115,22,.3);}
+.empty-upload-btn:hover{transform:translateY(-2px);box-shadow:0 12px 32px rgba(249,115,22,.4);}
+.empty-formats{display:flex;gap:8px;flex-wrap:wrap;justify-content:center;}
+.fmt-tag{background:var(--card);border:1px solid var(--border);padding:4px 12px;border-radius:20px;font-size:11px;font-family:'JetBrains Mono',monospace;color:var(--muted);}
+.empty-steps{display:flex;gap:20px;flex-wrap:wrap;justify-content:center;margin-top:8px;}
+.step-card{background:var(--card);border:1px solid var(--border);border-radius:12px;padding:16px 20px;text-align:center;width:160px;}
+.step-num{font-size:22px;margin-bottom:8px;}
+.step-label{font-size:12px;color:var(--muted);line-height:1.5;}
+
+/* ── UPLOAD MODAL ── */
+.overlay{position:fixed;inset:0;background:rgba(0,0,0,.72);z-index:500;display:flex;align-items:center;justify-content:center;backdrop-filter:blur(5px);opacity:0;pointer-events:none;transition:opacity .25s;}
+.overlay.open{opacity:1;pointer-events:all;}
+.modal{background:var(--surface);border:1px solid var(--border);border-radius:18px;width:560px;max-width:95vw;max-height:92vh;overflow-y:auto;padding:28px;transform:translateY(20px);transition:transform .25s;}
+.overlay.open .modal{transform:translateY(0);}
+.modal-hdr{display:flex;align-items:flex-start;justify-content:space-between;margin-bottom:22px;}
+.modal-hdr h2{font-size:18px;font-weight:700;}
+.modal-hdr p{font-size:13px;color:var(--muted);margin-top:4px;}
+.modal-close{background:none;border:none;color:var(--muted);font-size:22px;cursor:pointer;padding:0 4px;line-height:1;}
+.modal-close:hover{color:var(--text);}
+
+.drop-zone{border:2px dashed var(--border);border-radius:14px;padding:36px 24px;text-align:center;cursor:pointer;transition:all .25s;position:relative;}
+.drop-zone:hover,.drop-zone.drag-over{border-color:var(--accent2);background:rgba(59,130,246,.05);}
+.drop-zone input[type=file]{position:absolute;inset:0;opacity:0;cursor:pointer;width:100%;height:100%;}
+.dz-icon{font-size:36px;margin-bottom:12px;}
+.dz-title{font-size:15px;font-weight:600;margin-bottom:6px;}
+.dz-sub{font-size:12px;color:var(--muted);}
+.dz-fmts{display:flex;gap:6px;justify-content:center;margin-top:12px;flex-wrap:wrap;}
+
+.merge-preview{display:none;margin-top:20px;flex-direction:column;gap:14px;}
+.merge-preview.visible{display:flex;}
+.file-info-row{display:flex;align-items:center;gap:12px;background:var(--card);border:1px solid var(--border);border-radius:10px;padding:14px 16px;}
+.fi-icon{font-size:24px;}
+.fi-name{font-size:14px;font-weight:600;}
+.fi-meta{font-size:11px;color:var(--muted);margin-top:3px;}
+.fi-remove{margin-left:auto;background:none;border:none;color:var(--muted);font-size:18px;cursor:pointer;}
+.fi-remove:hover{color:var(--danger);}
+
+.prev-stats{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;}
+.prev-stat{background:var(--card);border:1px solid var(--border);border-radius:10px;padding:12px;text-align:center;}
+.prev-stat-val{font-size:20px;font-weight:700;font-family:'JetBrains Mono',monospace;color:var(--accent2);}
+.prev-stat-lbl{font-size:10px;color:var(--muted);margin-top:4px;text-transform:uppercase;letter-spacing:.8px;}
+
+.section-lbl{font-size:11px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:1px;margin-bottom:8px;}
+.new-tag{display:inline-flex;align-items:center;gap:6px;background:rgba(16,185,129,.1);border:1px solid rgba(16,185,129,.3);color:var(--accent3);padding:5px 12px;border-radius:20px;font-size:12px;font-weight:600;margin:3px;}
+
+.conflict-item{display:flex;align-items:center;justify-content:space-between;background:var(--card);border:1px solid var(--border);border-radius:8px;padding:10px 14px;margin-bottom:6px;font-size:13px;}
+.conflict-month{font-weight:600;}
+.cbtn{padding:4px 10px;border-radius:6px;font-size:11px;font-weight:600;cursor:pointer;border:1px solid;font-family:inherit;transition:all .15s;}
+.cbtn.replace{border-color:rgba(239,68,68,.4);color:var(--danger);background:rgba(239,68,68,.08);}
+.cbtn.replace.sel{background:rgba(239,68,68,.2);border-color:var(--danger);}
+.cbtn.append{border-color:rgba(16,185,129,.4);color:var(--accent3);background:rgba(16,185,129,.08);}
+.cbtn.append.sel{background:rgba(16,185,129,.2);border-color:var(--accent3);}
+.cbtn.skip{border-color:var(--border);color:var(--muted);background:transparent;}
+.cbtn.skip.sel{background:var(--surface2);border-color:var(--muted);}
+
+.modal-actions{display:flex;gap:10px;margin-top:20px;}
+.btn-primary{flex:1;padding:12px;border-radius:10px;border:none;background:linear-gradient(135deg,var(--accent),#fb923c);color:#fff;font-family:inherit;font-size:14px;font-weight:700;cursor:pointer;transition:all .2s;}
+.btn-primary:hover{transform:translateY(-1px);box-shadow:0 6px 20px rgba(249,115,22,.3);}
+.btn-primary:disabled{opacity:.4;cursor:not-allowed;transform:none;}
+.btn-sec{padding:12px 18px;border-radius:10px;border:1px solid var(--border);background:transparent;color:var(--muted);font-family:inherit;font-size:14px;cursor:pointer;transition:all .2s;}
+.btn-sec:hover{border-color:var(--text);color:var(--text);}
+
+.progress-bar{display:flex;align-items:center;gap:8px;padding:10px 14px;background:rgba(59,130,246,.08);border:1px solid rgba(59,130,246,.2);border-radius:8px;font-size:12px;color:var(--accent2);}
+.progress-bar .spin{width:14px;height:14px;border:2px solid rgba(59,130,246,.2);border-top-color:var(--accent2);border-radius:50%;animation:spin .7s linear infinite;flex-shrink:0;}
+
+/* ── CONFIRM MODAL ── */
+.confirm-box{background:var(--surface);border:1px solid var(--border);border-radius:16px;padding:28px;width:400px;max-width:92vw;transform:scale(.95);transition:transform .2s;}
+.overlay.open .confirm-box{transform:scale(1);}
+.confirm-box h3{font-size:17px;font-weight:700;margin-bottom:10px;}
+.confirm-box p{font-size:13px;color:var(--muted);line-height:1.6;margin-bottom:20px;}
+.cfile-list{font-size:12px;color:var(--muted);margin-bottom:16px;padding:10px 14px;background:var(--card);border-radius:8px;line-height:1.8;}
+
+/* ── TOAST ── */
+.toast{position:fixed;bottom:24px;right:24px;background:var(--surface);border:1px solid var(--accent3);color:var(--accent3);padding:14px 20px;border-radius:12px;font-size:13px;font-weight:600;display:flex;align-items:center;gap:10px;z-index:900;transform:translateY(80px);opacity:0;transition:all .3s cubic-bezier(.4,0,.2,1);max-width:380px;}
+.toast.show{transform:translateY(0);opacity:1;}
+
+/* ── LAYOUT ── */
+.main{display:flex;min-height:calc(100vh - 67px);}
+
+/* ── SIDEBAR ── */
+.sidebar{width:268px;background:var(--surface);border-right:1px solid var(--border);padding:18px;display:flex;flex-direction:column;gap:16px;overflow-y:auto;flex-shrink:0;}
+.flabel{font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:1.5px;color:var(--muted);display:flex;align-items:center;gap:6px;}
+.flabel::after{content:'';flex:1;height:1px;background:var(--border);}
+.fgroup{display:flex;flex-direction:column;gap:8px;}
+select{background:var(--card);border:1px solid var(--border);color:var(--text);border-radius:8px;padding:9px 12px;font-family:inherit;font-size:13px;cursor:pointer;transition:all .2s;width:100%;}
+select:focus{outline:none;border-color:var(--accent);}
+.mode-toggle{display:flex;background:var(--card);border:1px solid var(--border);border-radius:8px;overflow:hidden;}
+.mode-toggle button{flex:1;border:none;border-radius:0;padding:9px 8px;font-size:12px;font-weight:500;background:transparent;color:var(--muted);cursor:pointer;font-family:inherit;transition:all .2s;}
+.mode-toggle button.active{background:var(--accent);color:#fff;}
+.compare-section{display:none;flex-direction:column;gap:8px;}
+.compare-section.visible{display:flex;}
+.cmp-selects{display:flex;gap:8px;}
+.cmp-selects select{flex:1;font-size:11px;}
+.reset-btn{background:transparent;border:1px solid var(--border);color:var(--muted);padding:8px 14px;border-radius:8px;font-family:inherit;font-size:12px;cursor:pointer;width:100%;transition:all .2s;}
+.reset-btn:hover{border-color:var(--accent);color:var(--accent);}
+.tg-group{display:flex;gap:6px;}
+.tg-btn{flex:1;background:var(--card);border:1px solid var(--border);color:var(--muted);padding:7px 8px;border-radius:8px;font-family:inherit;font-size:11px;cursor:pointer;font-weight:500;transition:all .2s;width:auto;}
+.tg-btn.active{background:rgba(59,130,246,.15);border-color:var(--accent2);color:var(--accent2);}
+
+/* sidebar upload panel */
+.sb-upload{background:rgba(59,130,246,.05);border:1px solid rgba(59,130,246,.2);border-radius:10px;padding:12px;}
+.sb-upload-title{font-size:11px;font-weight:700;color:var(--accent2);text-transform:uppercase;letter-spacing:1px;margin-bottom:8px;}
+.sb-upload-btn{width:100%;padding:9px;border-radius:8px;background:rgba(59,130,246,.12);border:1px dashed rgba(59,130,246,.4);color:var(--accent2);font-family:inherit;font-size:12px;font-weight:600;cursor:pointer;transition:all .2s;display:flex;align-items:center;justify-content:center;gap:6px;}
+.sb-upload-btn:hover{background:rgba(59,130,246,.22);border-color:var(--accent2);}
+.sb-files{margin-top:8px;display:flex;flex-direction:column;gap:4px;}
+.sb-file{display:flex;align-items:center;gap:6px;font-size:10px;color:var(--muted);padding:4px 0;}
+.sb-file span{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+
+.ds-item{display:flex;align-items:center;gap:8px;font-size:11px;color:var(--muted);}
+.ds-dot{width:6px;height:6px;border-radius:50%;flex-shrink:0;}
+
+/* ── CONTENT ── */
+.content{flex:1;padding:22px;overflow-y:auto;display:flex;flex-direction:column;gap:22px;}
+
+/* ── KPI ── */
+.kpi-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:14px;}
+.kpi-card{background:var(--card);border:1px solid var(--border);border-radius:14px;padding:18px;position:relative;overflow:hidden;transition:transform .2s,border-color .2s;}
+.kpi-card:hover{transform:translateY(-2px);border-color:var(--accent);}
+.kpi-card::before{content:'';position:absolute;top:0;left:0;right:0;height:3px;background:linear-gradient(90deg,var(--accent),var(--accent2));}
+.kpi-icon{font-size:22px;margin-bottom:10px;}
+.kpi-label{font-size:10px;color:var(--muted);text-transform:uppercase;letter-spacing:1px;font-weight:600;margin-bottom:5px;}
+.kpi-value{font-size:22px;font-weight:700;font-family:'JetBrains Mono',monospace;line-height:1;}
+.kpi-sub{font-size:11px;color:var(--muted);margin-top:5px;}
+
+.cmp-kpi-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:14px;}
+.cmp-kpi-card{background:var(--card);border:1px solid var(--border);border-radius:14px;padding:18px;}
+.cmp-kpi-title{font-size:10px;color:var(--muted);text-transform:uppercase;letter-spacing:1px;margin-bottom:12px;font-weight:600;}
+.cmp-kpi-row{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px;}
+.cmp-kpi-m{flex:1;}
+.cmp-kpi-ml{font-size:10px;color:var(--muted);margin-bottom:3px;}
+.cmp-kpi-mv{font-size:16px;font-weight:700;font-family:'JetBrains Mono',monospace;}
+.cmp-kpi-vs{font-size:10px;color:var(--muted);font-weight:700;}
+.cmp-diff{display:flex;align-items:center;justify-content:center;gap:6px;padding:7px 12px;border-radius:8px;font-size:12px;font-weight:700;font-family:'JetBrains Mono',monospace;margin-top:8px;}
+.diff-up{background:rgba(239,68,68,.15);color:#ef4444;}
+.diff-dn{background:rgba(16,185,129,.15);color:#10b981;}
+.diff-nt{background:rgba(100,116,139,.15);color:var(--muted);}
+
+/* ── CHARTS ── */
+.charts-grid{display:grid;grid-template-columns:2fr 1fr;gap:18px;}
+.chart-card{background:var(--card);border:1px solid var(--border);border-radius:14px;padding:18px;}
+.chart-hdr{display:flex;justify-content:space-between;align-items:center;margin-bottom:16px;}
+.chart-title{font-size:13px;font-weight:600;}
+.chart-sub{font-size:11px;color:var(--muted);margin-top:2px;}
+
+/* ── TABLES ── */
+.tables-grid{display:grid;grid-template-columns:1fr 1fr;gap:18px;}
+.table-card{background:var(--card);border:1px solid var(--border);border-radius:14px;padding:18px;overflow:hidden;}
+.dtable{width:100%;border-collapse:collapse;font-size:12px;}
+.dtable th{text-align:left;padding:7px 9px;font-size:10px;text-transform:uppercase;letter-spacing:1px;color:var(--muted);border-bottom:1px solid var(--border);font-weight:600;}
+.dtable td{padding:8px 9px;border-bottom:1px solid rgba(31,45,69,.5);}
+.dtable tr:last-child td{border-bottom:none;}
+.dtable tr:hover td{background:rgba(249,115,22,.04);}
+.tbl-wrap{max-height:300px;overflow-y:auto;}
+.rank{width:21px;height:21px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;font-size:10px;font-weight:700;}
+.r1{background:rgba(251,191,36,.2);color:#fbbf24;} .r2{background:rgba(156,163,175,.2);color:#9ca3af;} .r3{background:rgba(180,120,90,.2);color:#b47a5a;} .rn{background:rgba(100,116,139,.1);color:var(--muted);}
+.fbar{height:3px;background:var(--border);border-radius:2px;margin-top:3px;overflow:hidden;}
+.fbar-fill{height:100%;border-radius:2px;background:linear-gradient(90deg,var(--accent),var(--accent2));}
+.vmono{font-family:'JetBrains Mono',monospace;font-size:11px;}
+.t-green{color:var(--accent3);} .t-red{color:var(--danger);} .t-muted{color:var(--muted);} .t-accent{color:var(--accent);}
+
+/* ── COMPARE UI ── */
+.cmp-hdr{display:flex;align-items:center;gap:14px;padding:14px 18px;background:rgba(249,115,22,.05);border:1px solid rgba(249,115,22,.2);border-radius:12px;}
+.cmp-pill{background:var(--accent);color:#fff;padding:4px 12px;border-radius:20px;font-size:11px;font-weight:700;font-family:'JetBrains Mono',monospace;}
+.cmp-mtag{display:flex;align-items:center;gap:6px;background:var(--surface2);padding:5px 12px;border-radius:8px;font-size:12px;font-weight:600;}
+.m1d{width:8px;height:8px;border-radius:50%;background:var(--accent);flex-shrink:0;}
+.m2d{width:8px;height:8px;border-radius:50%;background:var(--accent2);flex-shrink:0;}
+.sec-hdr{display:flex;align-items:center;gap:10px;margin-bottom:12px;}
+.sec-dot{width:8px;height:8px;border-radius:50%;background:var(--accent);}
+.sec-title{font-size:15px;font-weight:700;}
+.insight-row{display:grid;grid-template-columns:1fr 1fr;gap:18px;}
+.chg-item{display:flex;align-items:center;gap:10px;padding:9px 0;border-bottom:1px solid rgba(31,45,69,.5);}
+.chg-item:last-child{border-bottom:none;}
+.chg-arrow{font-size:16px;}
+.chg-name{flex:1;font-size:13px;}
+.chg-val{font-family:'JetBrains Mono',monospace;font-size:12px;font-weight:600;}
+.chg-pct{font-size:11px;font-family:'JetBrains Mono',monospace;}
+.cst-table td.up{color:var(--danger);} .cst-table td.dn{color:var(--accent3);}
+
+.hidden{display:none!important;}
+@keyframes spin{to{transform:rotate(360deg);}}
+::-webkit-scrollbar{width:5px;}
+::-webkit-scrollbar-track{background:transparent;}
+::-webkit-scrollbar-thumb{background:var(--border);border-radius:3px;}
+</style>
+</head>
+<body>
+
+<!-- ══ UPLOAD MODAL ══ -->
+<div class="overlay" id="uploadModal">
+  <div class="modal">
+    <div class="modal-hdr">
+      <div><h2>📂 Upload Fuel Data</h2><p>Add an Excel or CSV file to populate the dashboard</p></div>
+      <button class="modal-close" onclick="closeUpload()">✕</button>
+    </div>
+    <div class="drop-zone" id="dropZone">
+      <input type="file" id="fileInput" accept=".xlsx,.xls,.csv" onchange="handleFile(event)">
+      <div class="dz-icon">📊</div>
+      <div class="dz-title">Drop your Excel file here</div>
+      <div class="dz-sub">Or click to browse — supports .xlsx, .xls, .csv</div>
+      <div class="dz-fmts"><span class="fmt-tag">.xlsx</span><span class="fmt-tag">.xls</span><span class="fmt-tag">.csv</span></div>
+    </div>
+    <div class="merge-preview" id="mergePreview">
+      <div class="file-info-row" id="fileInfoRow"></div>
+      <div class="progress-bar hidden" id="progressBar"><div class="spin"></div><span>Reading file…</span></div>
+      <div class="prev-stats" id="prevStats"></div>
+      <div id="newMonthsWrap" class="hidden"><div class="section-lbl">✅ New months (will be added)</div><div id="newMonthsList"></div></div>
+      <div id="conflictWrap" class="hidden"><div class="section-lbl">⚠️ Existing months — choose action</div><div id="conflictList"></div></div>
+    </div>
+    <div class="modal-actions">
+      <button class="btn-sec" onclick="closeUpload()">Cancel</button>
+      <button class="btn-primary" id="mergeBtn" onclick="doMerge()" disabled>Add to Dashboard</button>
+    </div>
+  </div>
+</div>
+
+<!-- ══ CONFIRM CLEAR MODAL ══ -->
+<div class="overlay" id="confirmModal">
+  <div class="confirm-box">
+    <h3>🗑 Remove All Data?</h3>
+    <p>This will delete all loaded data and return to the empty state. You'll need to upload a file again.</p>
+    <div class="cfile-list" id="cfList"></div>
+    <div class="modal-actions">
+      <button class="btn-sec" onclick="closeConfirm()">Cancel</button>
+      <button class="btn-primary" style="background:var(--danger);box-shadow:none;" onclick="doClear()">Yes, Delete All</button>
+    </div>
+  </div>
+</div>
+
+<!-- ══ TOAST ══ -->
+<div class="toast" id="toast"><span id="toastIcon">✅</span><span id="toastMsg"></span></div>
+
+<!-- ══ HEADER ══ -->
+<header>
+  <div class="logo">
+    <div class="logo-icon">⛽</div>
+    <div class="logo-text"><h1>Pan India Fuel Dashboard</h1><p>Upload your Excel data to begin</p></div>
+  </div>
+  <div class="header-right">
+    <div id="dataBadge" class="data-badge hidden">0 rows loaded</div>
+    <button class="hbtn hbtn-upload" onclick="openUpload()"><span style="width:7px;height:7px;border-radius:50%;background:var(--accent2);"></span>+ Add New Data</button>
+    <button class="hbtn hbtn-clear" id="clearBtn" onclick="openConfirm()">🗑 Remove All Data</button>
+    <div class="header-badge">2026</div>
+  </div>
+</header>
+
+<!-- ══ EMPTY STATE ══ -->
+<div id="emptyState">
+  <div class="empty-icon">📊</div>
+  <div class="empty-title">No data loaded yet</div>
+  <div class="empty-sub">Upload your Pan India Fuel Excel file to start exploring insights across states, riders, and months.</div>
+  <button class="empty-upload-btn" onclick="openUpload()">📂 Upload Excel File</button>
+  <div class="empty-formats"><span class="fmt-tag">.xlsx</span><span class="fmt-tag">.xls</span><span class="fmt-tag">.csv</span></div>
+  <div class="empty-steps">
+    <div class="step-card"><div class="step-num">1️⃣</div><div class="step-label">Upload your Excel fuel data file</div></div>
+    <div class="step-card"><div class="step-num">2️⃣</div><div class="step-label">Dashboard auto-builds with charts & KPIs</div></div>
+    <div class="step-card"><div class="step-num">3️⃣</div><div class="step-label">Add more files anytime to extend data</div></div>
+  </div>
+</div>
+
+<!-- ══ MAIN DASHBOARD (hidden until data loaded) ══ -->
+<div class="main hidden" id="dashMain">
+
+  <!-- SIDEBAR -->
+  <aside class="sidebar">
+    <div class="fgroup">
+      <div class="flabel">View Mode</div>
+      <div class="mode-toggle">
+        <button class="active" id="btnSingle" onclick="setMode('single')">Single</button>
+        <button id="btnCompare" onclick="setMode('compare')">Compare</button>
+      </div>
+    </div>
+    <div id="singleCtrl">
+      <div class="fgroup">
+        <div class="flabel">Month</div>
+        <select id="monthSel" onchange="refresh()"><option value="all">All Months</option></select>
+      </div>
+    </div>
+    <div class="compare-section" id="compareCtrl">
+      <div class="flabel">Compare Months</div>
+      <div class="cmp-selects">
+        <select id="m1Sel" onchange="refresh()"></select>
+        <select id="m2Sel" onchange="refresh()"></select>
+      </div>
+    </div>
+    <div class="fgroup">
+      <div class="flabel">Compare By</div>
+      <div class="tg-group">
+        <button class="tg-btn active" id="bMonth" onclick="setCmpBy('month')">Month</button>
+        <button class="tg-btn" id="bState" onclick="setCmpBy('state')">State</button>
+        <button class="tg-btn" id="bRider" onclick="setCmpBy('rider')">Rider</button>
+      </div>
+    </div>
+    <div class="fgroup"><div class="flabel">Region</div><select id="regionSel" onchange="refresh()"><option value="">All Regions</option></select></div>
+    <div class="fgroup"><div class="flabel">State</div><select id="stateSel" onchange="refresh()"><option value="">All States</option></select></div>
+    <div class="fgroup"><div class="flabel">Designation</div><select id="designSel" onchange="refresh()"><option value="">All Designations</option></select></div>
+    <button class="reset-btn" onclick="resetFilters()">↺ Reset Filters</button>
+
+    <div class="sb-upload">
+      <div class="sb-upload-title">📂 Loaded Files</div>
+      <button class="sb-upload-btn" onclick="openUpload()">＋ Upload Another File</button>
+      <div class="sb-files" id="sbFiles"></div>
+    </div>
+
+    <div style="margin-top:auto;padding-top:14px;border-top:1px solid var(--border);">
+      <div style="display:flex;flex-direction:column;gap:4px;" id="dsSummary">
+        <div class="ds-item"><span class="ds-dot" style="background:var(--accent)"></span><span id="dsRecords">-</span></div>
+        <div class="ds-item"><span class="ds-dot" style="background:var(--accent2)"></span><span id="dsMonths">-</span></div>
+        <div class="ds-item"><span class="ds-dot" style="background:var(--accent3)"></span><span id="dsRiders">-</span></div>
+      </div>
+    </div>
+  </aside>
+
+  <!-- CONTENT -->
+  <div class="content">
+    <div id="cmpHdr" class="cmp-hdr hidden">
+      <span class="cmp-pill">COMPARE</span>
+      <div class="cmp-mtag"><span class="m1d"></span><span id="m1Lbl">-</span></div>
+      <span style="color:var(--muted)">vs</span>
+      <div class="cmp-mtag"><span class="m2d"></span><span id="m2Lbl">-</span></div>
+    </div>
+
+    <div>
+      <div class="sec-hdr" style="margin-bottom:12px;"><div class="sec-dot"></div><div class="sec-title" id="kpiTitle">Overview</div></div>
+      <div id="kpiGrid" class="kpi-grid"></div>
+    </div>
+
+    <div class="charts-grid">
+      <div class="chart-card">
+        <div class="chart-hdr"><div><div class="chart-title" id="mainCT">Monthly Fuel Trend</div><div class="chart-sub" id="mainCS">Total cost by month</div></div></div>
+        <canvas id="mainChart" height="200"></canvas>
+      </div>
+      <div class="chart-card">
+        <div class="chart-hdr"><div><div class="chart-title">Rider Activity</div><div class="chart-sub">Active vs inactive</div></div></div>
+        <canvas id="donutChart" height="200"></canvas>
+      </div>
+    </div>
+
+    <div class="charts-grid">
+      <div class="chart-card">
+        <div class="chart-hdr"><div><div class="chart-title" id="stateCT">Top States — Fuel Cost</div><div class="chart-sub">Highest spending states</div></div></div>
+        <canvas id="stateChart" height="220"></canvas>
+      </div>
+      <div class="chart-card">
+        <div class="chart-hdr"><div><div class="chart-title">KM vs Fuel Cost</div><div class="chart-sub">Payout km correlation</div></div></div>
+        <canvas id="kmChart" height="220"></canvas>
+      </div>
+    </div>
+
+    <div class="tables-grid">
+      <div class="table-card">
+        <div class="chart-hdr"><div><div class="chart-title">🏆 State Rankings</div><div class="chart-sub">By total fuel cost</div></div></div>
+        <div class="tbl-wrap"><table class="dtable"><thead><tr><th>#</th><th>State</th><th>Fuel ₹</th><th>Riders</th><th></th></tr></thead><tbody id="stateTbl"></tbody></table></div>
+      </div>
+      <div class="table-card">
+        <div class="chart-hdr"><div><div class="chart-title">👤 Top Riders</div><div class="chart-sub">By fuel usage</div></div></div>
+        <div class="tbl-wrap"><table class="dtable"><thead><tr><th>#</th><th>Name</th><th>State</th><th>Fuel ₹</th><th>KM</th></tr></thead><tbody id="riderTbl"></tbody></table></div>
+      </div>
+    </div>
+
+    <div id="cmpSection" class="hidden">
+      <div class="sec-hdr" style="margin-bottom:12px;"><div class="sec-dot" style="background:var(--accent2)"></div><div class="sec-title">State Comparison</div></div>
+      <div class="table-card">
+        <div class="chart-hdr"><div><div class="chart-title">🔄 <span id="cmpTblTitle">Month vs Month</span></div><div class="chart-sub">Fuel cost change by state</div></div></div>
+        <div class="tbl-wrap" style="max-height:380px;"><table class="dtable cst-table"><thead><tr><th>State</th><th id="th1">M1</th><th id="th2">M2</th><th>Δ</th><th>%</th></tr></thead><tbody id="cmpStateTbl"></tbody></table></div>
+      </div>
+    </div>
+
+    <div id="moversSection" class="hidden">
+      <div class="sec-hdr" style="margin-bottom:12px;"><div class="sec-dot" style="background:var(--accent3)"></div><div class="sec-title">Top Movers</div></div>
+      <div class="insight-row">
+        <div class="table-card"><div class="chart-hdr"><div><div class="chart-title">📈 Top 5 Increases</div><div class="chart-sub">Highest cost jump</div></div></div><div id="topUp"></div></div>
+        <div class="table-card"><div class="chart-hdr"><div><div class="chart-title">📉 Top 5 Decreases</div><div class="chart-sub">Highest cost drop</div></div></div><div id="topDn"></div></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+// ═══════════════════════════════════════════════
+// STATE — starts completely empty
+// ═══════════════════════════════════════════════
+let DATA = { months:{}, month_keys:[], raw:[], all_states:[], all_cities:[], all_regions:[], all_designations:[] };
+let uploadedFiles = [];
+let conflictChoices = {};
+let pendingRows = null;
+let pendingFile = '';
+let mode = 'single';
+let cmpBy = 'month';
+let charts = {};
+const dlFont = { size:10, weight:'600', family:"'JetBrains Mono',monospace" };
+
+if (typeof ChartDataLabels !== 'undefined') Chart.register(ChartDataLabels);
+
+// ═══════════════════════════════════════════════
+// UPLOAD MODAL
+// ═══════════════════════════════════════════════
+function openUpload() {
+  resetModal();
+  document.getElementById('uploadModal').classList.add('open');
+}
+function closeUpload() { document.getElementById('uploadModal').classList.remove('open'); }
+function resetModal() {
+  document.getElementById('fileInput').value = '';
+  document.getElementById('mergePreview').classList.remove('visible');
+  document.getElementById('mergeBtn').disabled = true;
+  pendingRows = null; pendingFile = ''; conflictChoices = {};
+}
+document.getElementById('uploadModal').addEventListener('click', e => { if(e.target.id==='uploadModal') closeUpload(); });
+
+// drag-drop
+const dz = document.getElementById('dropZone');
+dz.addEventListener('dragover', e=>{ e.preventDefault(); dz.classList.add('drag-over'); });
+dz.addEventListener('dragleave', ()=> dz.classList.remove('drag-over'));
+dz.addEventListener('drop', e=>{ e.preventDefault(); dz.classList.remove('drag-over'); const f=e.dataTransfer.files[0]; if(f) processFile(f); });
+function handleFile(e){ const f=e.target.files[0]; if(f) processFile(f); }
+
+// ═══════════════════════════════════════════════
+// PARSE EXCEL / CSV
+// ═══════════════════════════════════════════════
+async function processFile(file) {
+  const prev=document.getElementById('mergePreview');
+  const prog=document.getElementById('progressBar');
+  prev.classList.add('visible');
+  prog.classList.remove('hidden');
+  document.getElementById('prevStats').innerHTML='';
+  document.getElementById('newMonthsWrap').classList.add('hidden');
+  document.getElementById('conflictWrap').classList.add('hidden');
+  document.getElementById('mergeBtn').disabled=true;
+  document.getElementById('fileInfoRow').innerHTML=`<div class="fi-icon">📗</div><div><div class="fi-name">${file.name}</div><div class="fi-meta">${(file.size/1024).toFixed(1)} KB</div></div>`;
+
+  try {
+    const rows = await parseFile(file);
+    prog.classList.add('hidden');
+    if(!rows||rows.length===0){ document.getElementById('prevStats').innerHTML='<div style="color:var(--danger);padding:12px;font-size:13px">⚠ No valid rows found. Check column names match the expected format.</div>'; return; }
+    pendingRows = rows; pendingFile = file.name;
+    showPreview(rows);
+  } catch(err) {
+    prog.classList.add('hidden');
+    document.getElementById('prevStats').innerHTML=`<div style="color:var(--danger);padding:12px;font-size:13px">⚠ ${err.message}</div>`;
+  }
+}
+
+async function parseFile(file) {
+  return new Promise((resolve,reject) => {
+    const reader = new FileReader();
+    reader.onload = e => {
+      try {
+        const wb = XLSX.read(new Uint8Array(e.target.result), {type:'array',cellDates:true});
+        const ws = wb.Sheets[wb.SheetNames[0]];
+        const raw = XLSX.utils.sheet_to_json(ws, {defval:null});
+        const rows = raw.map(r => {
+          let mv = r['Month']||r['month']||r['MONTH'];
+          let mk=null, ml=null;
+          if(mv){
+            let d = mv instanceof Date ? mv : typeof mv==='number' ? new Date(Math.round((mv-25569)*86400*1000)) : new Date(mv);
+            if(!isNaN(d)){
+              mk=`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}`;
+              ml=d.toLocaleString('en-IN',{month:'long',year:'numeric'});
+            }
+          }
+          return {
+            'Emp Id': String(r['Emp Id']||r['EmpId']||r['emp_id']||''),
+            'Emp. Name': String(r['Emp. Name']||r['Emp Name']||r['emp_name']||''),
+            Region: String(r['Region']||r['region']||''),
+            City: String(r['City']||r['city']||'')||'Unknown',
+            State: String(r['State']||r['state']||'').trim(),
+            'Active Days': parseFloat(r['Active Days'])||0,
+            'Completed Visits': parseFloat(r['Completed Visits'])||0,
+            'FINAL PAYOUT KM': parseFloat(r['FINAL PAYOUT KM'])||0,
+            'Total Fuel Amount': parseFloat(r['Total Fuel Amount'])||0,
+            'Final Pay': parseFloat(r['Final Pay'])||0,
+            Designation: String(r['Designation']||r['designation']||''),
+            MonthKey: mk, MonthLabel: ml
+          };
+        }).filter(r=>r.MonthKey&&r['Emp Id']&&r['Emp Id']!=='null'&&r['Emp Id']!=='');
+        resolve(rows);
+      } catch(err){ reject(err); }
+    };
+    reader.onerror=()=>reject(new Error('File read failed'));
+    reader.readAsArrayBuffer(file);
+  });
+}
+
+// ═══════════════════════════════════════════════
+// PREVIEW
+// ═══════════════════════════════════════════════
+function showPreview(rows) {
+  const existMk = new Set(DATA.month_keys);
+  const byMonth = {};
+  rows.forEach(r=>{ if(!byMonth[r.MonthKey]) byMonth[r.MonthKey]={label:r.MonthLabel,count:0}; byMonth[r.MonthKey].count++; });
+  const newM = Object.entries(byMonth).filter(([k])=>!existMk.has(k));
+  const confM = Object.entries(byMonth).filter(([k])=>existMk.has(k));
+  const uRiders = new Set(rows.map(r=>r['Emp Id'])).size;
+
+  document.getElementById('prevStats').innerHTML=`
+    <div class="prev-stat"><div class="prev-stat-val">${rows.length.toLocaleString()}</div><div class="prev-stat-lbl">Rows</div></div>
+    <div class="prev-stat"><div class="prev-stat-val">${uRiders}</div><div class="prev-stat-lbl">Riders</div></div>
+    <div class="prev-stat"><div class="prev-stat-val">${Object.keys(byMonth).length}</div><div class="prev-stat-lbl">Months</div></div>
+  `;
+
+  if(newM.length>0){
+    document.getElementById('newMonthsWrap').classList.remove('hidden');
+    document.getElementById('newMonthsList').innerHTML=newM.map(([k,v])=>`<span class="new-tag">✅ ${v.label} <span style="color:var(--muted);font-weight:400">(${v.count} rows)</span></span>`).join('');
+  }
+  if(confM.length>0){
+    document.getElementById('conflictWrap').classList.remove('hidden');
+    confM.forEach(([k])=>conflictChoices[k]='replace');
+    document.getElementById('conflictList').innerHTML=confM.map(([k,v])=>`
+      <div class="conflict-item">
+        <div><div class="conflict-month">${v.label}</div><div style="font-size:10px;color:var(--muted)">${v.count} rows in file</div></div>
+        <div style="display:flex;gap:6px;">
+          <button class="cbtn replace sel" id="cb-r-${k}" onclick="setConf('${k}','replace')">Replace</button>
+          <button class="cbtn append" id="cb-a-${k}" onclick="setConf('${k}','append')">Append</button>
+          <button class="cbtn skip" id="cb-s-${k}" onclick="setConf('${k}','skip')">Skip</button>
+        </div>
+      </div>`).join('');
+  }
+  document.getElementById('mergeBtn').disabled=false;
+}
+
+function setConf(mk,action){
+  conflictChoices[mk]=action;
+  ['r','a','s'].forEach((x,i)=>{
+    const a=['replace','append','skip'][i];
+    const b=document.getElementById(`cb-${x}-${mk}`);
+    if(b) b.classList.toggle('sel',a===action);
+  });
+}
+
+// ═══════════════════════════════════════════════
+// MERGE — completely fixed
+// ═══════════════════════════════════════════════
+function doMerge() {
+  if(!pendingRows) return;
+  const byMonth={};
+  pendingRows.forEach(r=>{ if(!byMonth[r.MonthKey]) byMonth[r.MonthKey]=[]; byMonth[r.MonthKey].push(r); });
+
+  const existMk=new Set(DATA.month_keys);
+  let added=0, updated=0, skipped=0;
+
+  Object.entries(byMonth).forEach(([mk,rows])=>{
+    const label=rows[0].MonthLabel;
+    if(!existMk.has(mk)){
+      // Brand new month
+      DATA.raw.push(...rows);
+      buildMonth(mk,label,rows,false);
+      added++;
+    } else {
+      const action=conflictChoices[mk]||'replace';
+      if(action==='skip'){ skipped++; return; }
+      if(action==='replace'){
+        // Wipe old raw rows FIRST
+        DATA.raw=DATA.raw.filter(r=>r.MonthKey!==mk);
+        delete DATA.months[mk];
+        DATA.month_keys=DATA.month_keys.filter(k=>k!==mk);
+        existMk.delete(mk);
+        // Now add clean
+        DATA.raw.push(...rows);
+        buildMonth(mk,label,rows,false);
+        updated++;
+      } else {
+        // Append: just add new rows alongside existing
+        DATA.raw.push(...rows);
+        buildMonth(mk,label,rows,true);
+        updated++;
+      }
+    }
+  });
+
+  DATA.month_keys.sort();
+  DATA.all_states=[...new Set(DATA.raw.map(r=>r.State))].filter(Boolean).sort();
+  DATA.all_regions=[...new Set(DATA.raw.map(r=>r.Region))].filter(Boolean).sort();
+  DATA.all_designations=[...new Set(DATA.raw.map(r=>r.Designation))].filter(Boolean).sort();
+
+  uploadedFiles.push({name:pendingFile,added,updated,skipped});
+  updateSbFiles();
+  rebuildFilters();
+  showDashboard();
+  refresh();
+  updateSummary();
+  closeUpload();
+  toast(`✅ Merged! +${added} new month${added!==1?'s':''}, ${updated} updated, ${skipped} skipped`);
+}
+
+function buildMonth(mk,label,rows,append){
+  // State agg from these rows
+  const sa={};
+  rows.forEach(r=>{
+    if(!sa[r.State]) sa[r.State]={State:r.State,total_fuel:0,total_pay:0,riders:new Set(),km:0,visits:0};
+    sa[r.State].total_fuel+=r['Total Fuel Amount']||0;
+    sa[r.State].total_pay+=r['Final Pay']||0;
+    sa[r.State].riders.add(r['Emp Id']);
+    sa[r.State].km+=r['FINAL PAYOUT KM']||0;
+    sa[r.State].visits+=r['Completed Visits']||0;
+  });
+  const newStates=Object.values(sa).map(s=>({State:s.State,total_fuel:r2(s.total_fuel),total_pay:r2(s.total_pay),riders:s.riders.size,km:r2(s.km),visits:r2(s.visits)})).sort((a,b)=>b.total_fuel-a.total_fuel);
+  const f=rows.reduce((s,r)=>s+(r['Total Fuel Amount']||0),0);
+  const p=rows.reduce((s,r)=>s+(r['Final Pay']||0),0);
+  const k=rows.reduce((s,r)=>s+(r['FINAL PAYOUT KM']||0),0);
+  const v=rows.reduce((s,r)=>s+(r['Completed Visits']||0),0);
+  const ur=new Set(rows.map(r=>r['Emp Id'])).size;
+
+  if(append&&DATA.months[mk]){
+    const ex=DATA.months[mk];
+    ex.total_fuel=r2(ex.total_fuel+f); ex.total_pay=r2(ex.total_pay+p);
+    ex.total_km=r2(ex.total_km+k); ex.active_riders+=ur; ex.completed_visits+=Math.round(v);
+    const sm={};
+    ex.states.forEach(s=>sm[s.State]={...s});
+    newStates.forEach(s=>{ if(sm[s.State]){sm[s.State].total_fuel=r2(sm[s.State].total_fuel+s.total_fuel);sm[s.State].total_pay=r2(sm[s.State].total_pay+s.total_pay);sm[s.State].riders+=s.riders;sm[s.State].km=r2(sm[s.State].km+s.km);sm[s.State].visits=r2(sm[s.State].visits+s.visits);}else{sm[s.State]={...s};} });
+    ex.states=Object.values(sm).sort((a,b)=>b.total_fuel-a.total_fuel);
+  } else {
+    if(!DATA.month_keys.includes(mk)) DATA.month_keys.push(mk);
+    DATA.months[mk]={label,total_fuel:r2(f),total_pay:r2(p),total_km:r2(k),active_riders:ur,completed_visits:Math.round(v),states:newStates};
+  }
+}
+const r2=n=>Math.round(n*100)/100;
+
+// ═══════════════════════════════════════════════
+// CLEAR DATA
+// ═══════════════════════════════════════════════
+function openConfirm(){
+  const fl=document.getElementById('cfList');
+  fl.innerHTML=uploadedFiles.length>0 ? uploadedFiles.map(f=>`• ${f.name}`).join('<br>') : 'No files tracked.';
+  document.getElementById('confirmModal').classList.add('open');
+}
+function closeConfirm(){ document.getElementById('confirmModal').classList.remove('open'); }
+document.getElementById('confirmModal').addEventListener('click',e=>{ if(e.target.id==='confirmModal') closeConfirm(); });
+
+function doClear(){
+  // Reset to blank state
+  DATA={ months:{}, month_keys:[], raw:[], all_states:[], all_cities:[], all_regions:[], all_designations:[] };
+  uploadedFiles=[];
+  // Destroy charts
+  Object.values(charts).forEach(c=>c.destroy()); charts={};
+  // Reset all filter dropdowns
+  ['monthSel','m1Sel','m2Sel'].forEach(id=>{
+    const s=document.getElementById(id); while(s.options.length>0) s.remove(0);
+    if(id==='monthSel'){ const o=document.createElement('option');o.value='all';o.textContent='All Months';s.appendChild(o); }
+  });
+  ['regionSel','stateSel','designSel'].forEach(id=>{
+    const s=document.getElementById(id); while(s.options.length>1) s.remove(1);
+  });
+  updateSbFiles();
+  hideDashboard();
+  closeConfirm();
+  document.getElementById('clearBtn').classList.remove('show');
+  document.getElementById('dataBadge').classList.add('hidden');
+  toast('ℹ️ All data cleared. Upload a new file to begin.', false);
+}
+
+// ═══════════════════════════════════════════════
+// SHOW / HIDE DASHBOARD
+// ═══════════════════════════════════════════════
+function showDashboard(){
+  document.getElementById('emptyState').classList.add('hidden');
+  document.getElementById('dashMain').classList.remove('hidden');
+  document.getElementById('clearBtn').classList.add('show');
+  document.getElementById('dataBadge').classList.remove('hidden');
+}
+function hideDashboard(){
+  document.getElementById('emptyState').classList.remove('hidden');
+  document.getElementById('dashMain').classList.add('hidden');
+}
+
+// ═══════════════════════════════════════════════
+// FILTER REBUILDING
+// ═══════════════════════════════════════════════
+function rebuildFilters(){
+  const mk=DATA.month_keys;
+  ['monthSel','m1Sel','m2Sel'].forEach(id=>{
+    const s=document.getElementById(id); const prev=s.value;
+    while(s.options.length>0) s.remove(0);
+    if(id==='monthSel'){const o=document.createElement('option');o.value='all';o.textContent='All Months';s.appendChild(o);}
+    mk.forEach(k=>{const o=document.createElement('option');o.value=k;o.textContent=DATA.months[k].label;s.appendChild(o);});
+    s.value=mk.includes(prev)?prev:mk[mk.length-1];
+  });
+  if(mk.length>=2){ document.getElementById('m1Sel').value=mk[mk.length-2]; document.getElementById('m2Sel').value=mk[mk.length-1]; }
+
+  const addOpts=(id,vals)=>{ const s=document.getElementById(id); const ex=new Set([...s.options].map(o=>o.value)); vals.forEach(v=>{ if(!ex.has(v)){const o=document.createElement('option');o.value=v;o.textContent=v;s.appendChild(o);} }); };
+  addOpts('regionSel',DATA.all_regions);
+  addOpts('stateSel',DATA.all_states.slice(0,80));
+  addOpts('designSel',DATA.all_designations);
+}
+
+function resetFilters(){
+  ['regionSel','stateSel','designSel'].forEach(id=>document.getElementById(id).value='');
+  const mk=DATA.month_keys;
+  document.getElementById('monthSel').value=mk[mk.length-1]||'all';
+  if(mk.length>=2){document.getElementById('m1Sel').value=mk[mk.length-2];document.getElementById('m2Sel').value=mk[mk.length-1];}
+  refresh();
+}
+
+// ═══════════════════════════════════════════════
+// MODE
+// ═══════════════════════════════════════════════
+function setMode(m){ mode=m; document.getElementById('btnSingle').classList.toggle('active',m==='single'); document.getElementById('btnCompare').classList.toggle('active',m==='compare'); document.getElementById('singleCtrl').style.display=m==='single'?'':'none'; document.getElementById('compareCtrl').classList.toggle('visible',m==='compare'); document.getElementById('cmpHdr').classList.toggle('hidden',m==='single'); document.getElementById('cmpSection').classList.toggle('hidden',m==='single'); document.getElementById('moversSection').classList.toggle('hidden',m==='single'); refresh(); }
+function setCmpBy(v){ cmpBy=v; ['Month','State','Rider'].forEach(x=>document.getElementById('b'+x).classList.toggle('active',x.toLowerCase()===v)); refresh(); }
+
+// ═══════════════════════════════════════════════
+// DATA HELPERS
+// ═══════════════════════════════════════════════
+function filteredRaw(mk=null){ const reg=document.getElementById('regionSel').value; const st=document.getElementById('stateSel').value; const des=document.getElementById('designSel').value; return DATA.raw.filter(r=>{ if(mk&&r.MonthKey!==mk)return false; if(reg&&r.Region!==reg)return false; if(st&&r.State!==st)return false; if(des&&r.Designation!==des)return false; return true; }); }
+const sum=(rows,f)=>rows.reduce((a,r)=>a+(r[f]||0),0);
+const uniq=(rows,f)=>new Set(rows.map(r=>r[f])).size;
+function fmt(n){ if(n>=10000000)return'₹'+(n/10000000).toFixed(2)+'Cr'; if(n>=100000)return'₹'+(n/100000).toFixed(2)+'L'; if(n>=1000)return'₹'+(n/1000).toFixed(1)+'K'; return'₹'+Math.round(n).toLocaleString('en-IN'); }
+function fmtS(n){ if(n>=10000000)return(n/10000000).toFixed(1)+'Cr'; if(n>=100000)return(n/100000).toFixed(1)+'L'; if(n>=1000)return(n/1000).toFixed(0)+'K'; return Math.round(n).toString(); }
+function fmtKm(n){ if(n>=1000000)return(n/1000000).toFixed(2)+'M km'; if(n>=1000)return(n/1000).toFixed(1)+'K km'; return Math.round(n).toLocaleString('en-IN')+' km'; }
+
+// ═══════════════════════════════════════════════
+// SUMMARY
+// ═══════════════════════════════════════════════
+function updateSummary(){
+  const nr=DATA.raw.length, nm=DATA.month_keys.length, ur=uniq(DATA.raw,'Emp Id');
+  document.getElementById('dsRecords').textContent=`${nr.toLocaleString('en-IN')} records`;
+  document.getElementById('dsMonths').textContent=`${nm} months`;
+  document.getElementById('dsRiders').textContent=`${ur.toLocaleString('en-IN')} unique riders`;
+  document.getElementById('dataBadge').textContent=`${nr.toLocaleString('en-IN')} rows · ${nm} months`;
+}
+function updateSbFiles(){ document.getElementById('sbFiles').innerHTML=uploadedFiles.map(f=>`<div class="sb-file"><span style="color:var(--accent3)">📗</span><span title="${f.name}">${f.name}</span></div>`).join(''); }
+
+// ═══════════════════════════════════════════════
+// MAIN REFRESH
+// ═══════════════════════════════════════════════
+function refresh(){ if(!DATA.month_keys.length)return; mode==='single'?renderSingle():renderCompare(); }
+
+// ═══════════════════════════════════════════════
+// SINGLE MODE
+// ═══════════════════════════════════════════════
+function renderSingle(){
+  const sel=document.getElementById('monthSel').value, isAll=sel==='all';
+  const rows=isAll?filteredRaw():filteredRaw(sel);
+  const tf=sum(rows,'Total Fuel Amount'),tp=sum(rows,'Final Pay'),tk=sum(rows,'FINAL PAYOUT KM'),ri=uniq(rows,'Emp Id'),vi=sum(rows,'Completed Visits');
+  document.getElementById('kpiTitle').textContent=isAll?'All Months Overview':(DATA.months[sel]?.label||sel);
+  renderKPIs([
+    {icon:'⛽',label:'Total Fuel Cost',value:fmt(tf),sub:`Across ${ri} riders`},
+    {icon:'💰',label:'Final Payout',value:fmt(tp),sub:`Avg: ${fmt(tp/Math.max(ri,1))}/rider`},
+    {icon:'🛣️',label:'Total KM',value:fmtKm(tk),sub:`Avg: ${fmtKm(tk/Math.max(ri,1))}/rider`},
+    {icon:'👥',label:'Active Riders',value:ri.toLocaleString('en-IN'),sub:'Unique employees'},
+    {icon:'📋',label:'Total Visits',value:Math.round(vi).toLocaleString('en-IN'),sub:'Completed visits'},
+    {icon:'📊',label:'Avg Fuel/Visit',value:vi>0?fmt(tf/vi):'₹0',sub:'Per completed visit'}
+  ]);
+  const mk=DATA.month_keys;
+  renderBarChart('mainChart',mk.map(m=>DATA.months[m].label),[{label:'Fuel Cost',data:mk.map(m=>sum(filteredRaw(m),'Total Fuel Amount')),color:'rgba(249,115,22,.75)'},{label:'Final Payout',data:mk.map(m=>sum(filteredRaw(m),'Final Pay')),color:'rgba(59,130,246,.75)'}],'Monthly Fuel vs Payout','Total cost by month');
+  const sa={}; rows.forEach(r=>{if(!sa[r.State])sa[r.State]={f:0,c:0};sa[r.State].f+=r['Total Fuel Amount']||0;sa[r.State].c++;}); const ts=Object.entries(sa).sort((a,b)=>b[1].f-a[1].f).slice(0,12);
+  renderHBar('stateChart',ts.map(x=>x[0]),ts.map(x=>x[1].f),'Top States — Fuel Cost');
+  const active=rows.filter(r=>(r['Total Fuel Amount']||0)>0).length; renderDonut('donutChart',['Active','Inactive'],[active,rows.length-active]);
+  renderScatter('kmChart',mk.map(m=>{const r=filteredRaw(m);return{x:sum(r,'FINAL PAYOUT KM')/1000,y:sum(r,'Total Fuel Amount')/100000,label:DATA.months[m].label};}));
+  renderStateTbl(ts); renderRiderTbl(rows);
+}
+
+// ═══════════════════════════════════════════════
+// COMPARE MODE
+// ═══════════════════════════════════════════════
+function renderCompare(){
+  const m1k=document.getElementById('m1Sel').value, m2k=document.getElementById('m2Sel').value;
+  const m1l=DATA.months[m1k]?.label||m1k, m2l=DATA.months[m2k]?.label||m2k;
+  document.getElementById('m1Lbl').textContent=m1l; document.getElementById('m2Lbl').textContent=m2l;
+  const r1=filteredRaw(m1k),r2f=filteredRaw(m2k);
+  const f1=sum(r1,'Total Fuel Amount'),f2=sum(r2f,'Total Fuel Amount');
+  const p1=sum(r1,'Final Pay'),p2=sum(r2f,'Final Pay');
+  const k1=sum(r1,'FINAL PAYOUT KM'),k2=sum(r2f,'FINAL PAYOUT KM');
+  const ri1=uniq(r1,'Emp Id'),ri2=uniq(r2f,'Emp Id');
+  const v1=sum(r1,'Completed Visits'),v2=sum(r2f,'Completed Visits');
+  document.getElementById('kpiTitle').textContent='Comparison Metrics';
+  renderCmpKPIs([{label:'Fuel Cost',v1:f1,v2:f2,fmt},{label:'Final Payout',v1:p1,v2:p2,fmt},{label:'Total KM',v1:k1,v2:k2,fmt:fmtKm},{label:'Riders',v1:ri1,v2:ri2,fmt:n=>n.toLocaleString('en-IN')},{label:'Visits',v1:v1,v2:v2,fmt:n=>Math.round(n).toLocaleString('en-IN')}],m1l,m2l);
+  renderBarChart('mainChart',['Fuel Cost','Final Payout'],[{label:m1l,data:[f1,p1],color:'rgba(249,115,22,.75)'},{label:m2l,data:[f2,p2],color:'rgba(59,130,246,.75)'}],'Month Comparison',`${m1l} vs ${m2l}`);
+  const agg=rows=>rows.reduce((a,r)=>{a[r.State]=(a[r.State]||0)+(r['Total Fuel Amount']||0);return a;},{});
+  const sa1=agg(r1),sa2=agg(r2f), allS=[...new Set([...Object.keys(sa1),...Object.keys(sa2)])];
+  const sc=allS.map(s=>({state:s,f1:sa1[s]||0,f2:sa2[s]||0,delta:(sa2[s]||0)-(sa1[s]||0),pct:sa1[s]?((sa2[s]||0)-sa1[s])/sa1[s]*100:0})).sort((a,b)=>b.f2-a.f2);
+  renderHBar2('stateChart',sc.slice(0,12),m1l,m2l);
+  renderScatter2('kmChart',r1,r2f,m1l,m2l);
+  renderStateTbl(Object.entries(agg(r2f)).sort((a,b)=>b[1]-a[1]).map(([s,v])=>[s,{f:v,c:r2f.filter(r=>r.State===s).length}]));
+  renderRiderTbl(r2f);
+  document.getElementById('cmpTblTitle').textContent=`${m1l} vs ${m2l}`;
+  document.getElementById('th1').textContent=m1l; document.getElementById('th2').textContent=m2l;
+  renderCmpTbl(sc);
+  const s2=sc.filter(s=>s.f1>0&&s.f2>0);
+  renderMovers('topUp',[...s2].sort((a,b)=>b.delta-a.delta).slice(0,5),true);
+  renderMovers('topDn',[...s2].sort((a,b)=>a.delta-b.delta).slice(0,5),false);
+}
+
+// ═══════════════════════════════════════════════
+// KPI RENDERERS
+// ═══════════════════════════════════════════════
+function renderKPIs(items){ const g=document.getElementById('kpiGrid'); g.className='kpi-grid'; g.innerHTML=items.map(k=>`<div class="kpi-card"><div class="kpi-icon">${k.icon}</div><div class="kpi-label">${k.label}</div><div class="kpi-value">${k.value}</div><div class="kpi-sub">${k.sub}</div></div>`).join(''); }
+function renderCmpKPIs(items,m1,m2){ const g=document.getElementById('kpiGrid'); g.className='cmp-kpi-grid'; g.innerHTML=items.map(k=>{ const d=k.v2-k.v1,pct=k.v1>0?(d/k.v1*100):0,up=d>0,ar=d===0?'→':(up?'↑':'↓'),cls=d===0?'diff-nt':(up?'diff-up':'diff-dn'); return `<div class="cmp-kpi-card"><div class="cmp-kpi-title">${k.label}</div><div class="cmp-kpi-row"><div class="cmp-kpi-m"><div class="cmp-kpi-ml" style="color:var(--accent)">${m1}</div><div class="cmp-kpi-mv" style="color:var(--accent)">${k.fmt(k.v1)}</div></div><div class="cmp-kpi-vs">vs</div><div class="cmp-kpi-m"><div class="cmp-kpi-ml" style="color:var(--accent2)">${m2}</div><div class="cmp-kpi-mv" style="color:var(--accent2)">${k.fmt(k.v2)}</div></div></div><div class="cmp-diff ${cls}">${ar} ${k.fmt(Math.abs(d))} (${Math.abs(pct).toFixed(1)}%)</div></div>`; }).join(''); }
+
+// ═══════════════════════════════════════════════
+// CHART RENDERERS
+// ═══════════════════════════════════════════════
+function dc(id){ if(charts[id]){charts[id].destroy();delete charts[id];} }
+function ctx(id){ return document.getElementById(id).getContext('2d'); }
+const grd={ x:{ticks:{color:'#64748b',font:{size:10}},grid:{color:'#1f2d45'}}, y:{ticks:{color:'#64748b',font:{size:10}},grid:{color:'#1f2d45'}} };
+
+function renderBarChart(id,labels,datasets,title,sub){
+  document.getElementById(id==='mainChart'?'mainCT':'stateCT').textContent=title;
+  if(id==='mainChart') document.getElementById('mainCS').textContent=sub;
+  dc(id);
+  charts[id]=new Chart(ctx(id),{type:'bar',data:{labels,datasets:datasets.map(d=>({label:d.label,data:d.data,backgroundColor:d.color,borderRadius:6}))},options:{responsive:true,plugins:{legend:{labels:{color:'#94a3b8',font:{size:11}}},datalabels:{anchor:'end',align:'end',color:'#e2e8f0',font:dlFont,formatter:v=>'₹'+fmtS(v),offset:2}},layout:{padding:{top:22}},scales:{x:{...grd.x},y:{...grd.y,ticks:{...grd.y.ticks,callback:v=>'₹'+(v/100000).toFixed(0)+'L'}}}}});
+}
+
+function renderHBar(id,labels,data,title){
+  document.getElementById('stateCT').textContent=title;
+  dc(id);
+  charts[id]=new Chart(ctx(id),{type:'bar',data:{labels,datasets:[{label:'Fuel',data,backgroundColor:labels.map((_,i)=>`hsla(${200+i*12},70%,55%,.75)`),borderRadius:4}]},options:{indexAxis:'y',responsive:true,plugins:{legend:{display:false},datalabels:{anchor:'end',align:'right',color:'#e2e8f0',font:dlFont,formatter:v=>'₹'+fmtS(v),clamp:true,clip:false}},layout:{padding:{right:56}},scales:{x:{...grd.x,ticks:{...grd.x.ticks,callback:v=>'₹'+(v/100000).toFixed(0)+'L'}},y:{ticks:{color:'#94a3b8',font:{size:10}},grid:{display:false}}}}});
+}
+
+function renderHBar2(id,sc,m1,m2){
+  document.getElementById('stateCT').textContent='State Comparison';
+  dc(id);
+  charts[id]=new Chart(ctx(id),{type:'bar',data:{labels:sc.map(s=>s.state),datasets:[{label:m1,data:sc.map(s=>s.f1),backgroundColor:'rgba(249,115,22,.7)',borderRadius:3},{label:m2,data:sc.map(s=>s.f2),backgroundColor:'rgba(59,130,246,.7)',borderRadius:3}]},options:{indexAxis:'y',responsive:true,plugins:{legend:{labels:{color:'#94a3b8',font:{size:10}},position:'top'},datalabels:{anchor:'end',align:'right',color:'#e2e8f0',font:{size:9,weight:'600'},formatter:v=>v>0?'₹'+fmtS(v):'',clamp:true,clip:false}},layout:{padding:{right:56}},scales:{x:{...grd.x,ticks:{...grd.x.ticks,callback:v=>'₹'+(v/100000).toFixed(0)+'L'}},y:{ticks:{color:'#94a3b8',font:{size:9}},grid:{display:false}}}}});
+}
+
+function renderDonut(id,labels,data){
+  dc(id);
+  charts[id]=new Chart(ctx(id),{type:'doughnut',data:{labels,datasets:[{data,backgroundColor:['rgba(249,115,22,.8)','rgba(100,116,139,.4)'],borderColor:['#f97316','#475569'],borderWidth:2}]},options:{responsive:true,plugins:{legend:{labels:{color:'#94a3b8',font:{size:11}},position:'bottom'},datalabels:{color:'#e2e8f0',font:{size:12,weight:'700'},formatter:(v,c)=>{const t=c.dataset.data.reduce((a,b)=>a+b,0);return t>0?Math.round(v/t*100)+'%':''}}},cutout:'60%'}});
+}
+
+function renderScatter(id,data){
+  dc(id);
+  charts[id]=new Chart(ctx(id),{type:'scatter',data:{datasets:[{label:'KM vs Fuel',data,backgroundColor:'rgba(249,115,22,.85)',borderColor:'#f97316',pointRadius:9}]},options:{responsive:true,plugins:{legend:{display:false},datalabels:{color:'#94a3b8',font:{size:10},align:'top',offset:6,formatter:(_,c)=>c.dataset.data[c.dataIndex].label},tooltip:{callbacks:{label:c=>`${c.raw.label}: ${c.raw.x.toFixed(0)}K km | ₹${c.raw.y.toFixed(1)}L`}}},scales:{x:{...grd.x,title:{display:true,text:'KM (000s)',color:'#64748b',font:{size:10}}},y:{...grd.y,title:{display:true,text:'Fuel (₹ Lakh)',color:'#64748b',font:{size:10}}}}}});
+}
+
+function renderScatter2(id,rows1,rows2,m1,m2){
+  dc(id);
+  const d1={x:sum(rows1,'FINAL PAYOUT KM')/1000,y:sum(rows1,'Total Fuel Amount')/100000,label:m1};
+  const d2={x:sum(rows2,'FINAL PAYOUT KM')/1000,y:sum(rows2,'Total Fuel Amount')/100000,label:m2};
+  charts[id]=new Chart(ctx(id),{type:'scatter',data:{datasets:[{label:m1,data:[d1],backgroundColor:'rgba(249,115,22,.9)',pointRadius:12},{label:m2,data:[d2],backgroundColor:'rgba(59,130,246,.9)',pointRadius:12}]},options:{responsive:true,plugins:{legend:{labels:{color:'#94a3b8',font:{size:11}}},datalabels:{color:'#e2e8f0',font:{size:10,weight:'600'},align:'top',offset:8,formatter:(_,c)=>c.dataset.data[c.dataIndex].label},tooltip:{callbacks:{label:c=>`${c.dataset.label}: ${c.raw.x.toFixed(0)}K km | ₹${c.raw.y.toFixed(1)}L`}}},scales:{x:{...grd.x,title:{display:true,text:'KM (000s)',color:'#64748b',font:{size:10}}},y:{...grd.y,title:{display:true,text:'Fuel (₹ Lakh)',color:'#64748b',font:{size:10}}}}}});
+}
+
+// ═══════════════════════════════════════════════
+// TABLE RENDERERS
+// ═══════════════════════════════════════════════
+function renderStateTbl(ts){
+  const max=ts.length>0?(ts[0][1].f||ts[0][1].fuel||1):1;
+  document.getElementById('stateTbl').innerHTML=ts.slice(0,15).map(([s,d],i)=>{
+    const f=d.f||d.fuel||0, c=d.c||d.riders||0;
+    const pct=(f/max*100).toFixed(0), rc=i===0?'r1':i===1?'r2':i===2?'r3':'rn';
+    return `<tr><td><span class="rank ${rc}">${i+1}</span></td><td>${s}</td><td><span class="vmono">${fmt(f)}</span><div class="fbar"><div class="fbar-fill" style="width:${pct}%"></div></div></td><td><span class="vmono">${c}</span></td><td>${f>0?'<span class="t-accent">●</span>':'<span class="t-muted">○</span>'}</td></tr>`;
+  }).join('');
+}
+function renderRiderTbl(rows){
+  const ra={}; rows.forEach(r=>{const k=r['Emp Id'];if(!ra[k])ra[k]={name:r['Emp. Name'],state:r.State,f:0,km:0};ra[k].f+=r['Total Fuel Amount']||0;ra[k].km+=r['FINAL PAYOUT KM']||0;});
+  document.getElementById('riderTbl').innerHTML=Object.entries(ra).sort((a,b)=>b[1].f-a[1].f).slice(0,10).map(([id,d],i)=>{
+    const rc=i===0?'r1':i===1?'r2':i===2?'r3':'rn';
+    return `<tr><td><span class="rank ${rc}">${i+1}</span></td><td>${d.name}<br><span class="t-muted" style="font-size:10px">${id}</span></td><td style="font-size:10px">${d.state}</td><td><span class="vmono t-accent">${fmt(d.f)}</span></td><td><span class="vmono">${fmtKm(d.km)}</span></td></tr>`;
+  }).join('');
+}
+function renderCmpTbl(sc){
+  document.getElementById('cmpStateTbl').innerHTML=sc.map(s=>{
+    const up=s.delta>0,cls=s.delta===0?'':(up?'up':'dn'),ar=s.delta===0?'→':(up?'↑':'↓'),pct=isFinite(s.pct)?Math.abs(s.pct).toFixed(1)+'%':'N/A';
+    return `<tr><td>${s.state}</td><td class="vmono">${fmt(s.f1)}</td><td class="vmono">${fmt(s.f2)}</td><td class="${cls} vmono">${ar} ${fmt(Math.abs(s.delta))}</td><td class="${cls} vmono">${ar} ${pct}</td></tr>`;
+  }).join('');
+}
+function renderMovers(id,states,isUp){
+  document.getElementById(id).innerHTML=states.map(s=>{
+    const pct=isFinite(s.pct)?Math.abs(s.pct).toFixed(1):'0.0',ar=isUp?'↑':'↓',col=isUp?'var(--danger)':'var(--accent3)';
+    return `<div class="chg-item"><span class="chg-arrow" style="color:${col}">${ar}</span><div><div class="chg-name">${s.state}</div><div class="chg-pct" style="color:${col}">${pct}% change</div></div><div class="chg-val" style="color:${col}">${fmt(Math.abs(s.delta))}</div></div>`;
+  }).join('');
+}
+
+// ═══════════════════════════════════════════════
+// TOAST
+// ═══════════════════════════════════════════════
+function toast(msg,isOk=true){ const t=document.getElementById('toast'); document.getElementById('toastMsg').textContent=msg; t.style.borderColor=isOk?'var(--accent3)':'var(--accent2)'; t.style.color=isOk?'var(--accent3)':'var(--accent2)'; t.classList.add('show'); setTimeout(()=>t.classList.remove('show'),4200); }
+</script>
+</body>
+</html>
